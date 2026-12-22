@@ -293,9 +293,11 @@ function waitFor(fn) {
 }
 
 window.addEventListener(CHANGE_EVENT, recompute);
-// storage events only fire in OTHER tabs; same-tab changes use CHANGE_EVENT
+// storage events only fire in OTHER tabs (key null = all of it cleared);
+// same-tab changes use CHANGE_EVENT, which the card listens to as well
 window.addEventListener("storage", (ev) => {
-  if (ev.key === PROFILE_KEY) recompute();
+  if (ev.key === PROFILE_KEY || ev.key === null)
+    window.dispatchEvent(new Event(CHANGE_EVENT));
 });
 
 // Follow the frontend's own copy of the states (the one cards get): no
@@ -438,9 +440,13 @@ class DisplayCard extends HTMLElement {
     }
 
     const bound = profiles.find((p) => p.id === current);
-    this._status.textContent = bound
-      ? `Following “${bound.name}” — adjust it like a light, from anywhere.`
-      : "This device shows native output.";
+    this._status.textContent = IS_IOS
+      ? "iPhone and iPad are not supported — this device shows native output."
+      : bound
+        ? `Following “${bound.name}” — adjust it like a light, from anywhere.`
+        : current
+          ? "This profile isn't loaded — the last correction stays. Pick Unbound for native output."
+          : "This device shows native output.";
   }
 }
 

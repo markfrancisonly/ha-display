@@ -25,6 +25,7 @@ Every device opts in per browser, and everything is tuned through a normal
 - A bound device whose profile isn't loaded (Home Assistant restarting, or
   the profile deleted) keeps its last correction; pick Unbound on the card
   for native output.
+- iPhone and iPad are not supported: they always show native output.
 - Tuning happens through the normal light UI — more-info dialog, tile
   cards, scenes, automations, voice — and adjusts every device bound to
   that profile, from anywhere.
