@@ -21,7 +21,7 @@ def body_bullets(body):
     for line in body.splitlines():
         if line.startswith("- "):
             bullets.append(line[2:].strip())
-        elif bullets and line[:1].isspace() and line.strip():
+        elif bullets and bullets[-1] and line[:1].isspace() and line.strip():
             bullets[-1] += " " + line.strip()
         elif not line.strip() and bullets:
             bullets.append(None)  # a blank line ends the current bullet
