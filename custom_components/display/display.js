@@ -345,7 +345,7 @@ class DisplayCard extends HTMLElement {
           on: states[id].state === "on",
           kelvin: a.color_temp_kelvin ? Math.round(a.color_temp_kelvin) : null,
           brightness: a.brightness ? Math.round((a.brightness / 255) * 100) : null,
-          hs: a.color_mode === "hs",
+          hs: a.color_mode === "hs" && a.hs_color?.[1] > 0, // white is not a tint
         });
       }
     }

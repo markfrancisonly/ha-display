@@ -90,7 +90,7 @@ class DisplayLight(RestoreEntity, LightEntity):
         if not self._on:
             return [0.0, 0.0, 0.0]
         factor = self._brightness / 255.0
-        if self._mode is ColorMode.HS and self._hs[1] > 0:
+        if self._mode is ColorMode.HS:
             # V=1 keeps the largest channel at 1.0 — attenuation only
             base = colorsys.hsv_to_rgb(self._hs[0] / 360.0, self._hs[1] / 100.0, 1.0)
         else:
@@ -104,7 +104,7 @@ class DisplayLight(RestoreEntity, LightEntity):
         if not self._on:
             return [0.0] * 9
         factor = self._brightness / 255.0
-        if self._mode is ColorMode.HS and self._hs[1] > 0:
+        if self._mode is ColorMode.HS:
             m = adaptation_matrix(
                 colorsys.hsv_to_rgb(self._hs[0] / 360.0, self._hs[1] / 100.0, 1.0)
             )
