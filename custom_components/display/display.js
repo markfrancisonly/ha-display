@@ -452,10 +452,13 @@ class DisplayCard extends HTMLElement {
   }
 }
 
-customElements.define("display-card", DisplayCard);
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "display-card",
-  name: "Display",
-  description: "Bind this display to a Display profile (a light entity).",
-});
+// a second copy (the resource listed twice, or edited in an open tab) must not throw
+if (!customElements.get("display-card")) {
+  customElements.define("display-card", DisplayCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "display-card",
+    name: "Display",
+    description: "Bind this display to a Display profile (a light entity).",
+  });
+}
