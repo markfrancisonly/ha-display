@@ -97,7 +97,9 @@ const IS_IOS =
 // partial result was worse than none — iOS renders native.
 // If a future WebView stops promoting the sidebar out of the body filter,
 // this double-applies (sidebar renders extra-warm) — disable it then.
-const CHROME_FIX = /Android/.test(navigator.userAgent) ? "android" : null;
+// Firefox on Android does contain it.
+const CHROME_FIX =
+  /Android/.test(navigator.userAgent) && !/Firefox/.test(navigator.userAgent);
 
 const SCOPED_ID = "display-scoped";
 
