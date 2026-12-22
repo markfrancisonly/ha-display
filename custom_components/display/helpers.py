@@ -92,10 +92,14 @@ def adaptation_matrix(white: tuple[float, float, float]) -> list[float]:
     kelvin white point, or anywhere in the gamut for an hs tint. Rows are
     rescaled so WHITE renders exactly as the diagonal gains always have —
     neutrals are unchanged from the diagonal era; only saturated colors get
-    the channel mixing that keeps hues tracking. A zero target channel zeroes
-    its row (degenerates to the diagonal behavior). The matrix is applied to
+    the channel mixing that keeps hues tracking. The matrix is applied to
     gamma-encoded values (display-LUT semantics), matching how the gains have
     always been applied.
+
+    The rescale grows up to 12.92 as a target channel nears zero, which lit
+    dim reds to full brightness under a strong green or cyan tint. A row that
+    could output more than twice its gain (or clip) is therefore faded toward
+    the plain diagonal gain, just enough to stay within that limit.
     """
     w_lin = [_srgb_to_linear(g) for g in white]
     src = _mat_vec(_BRADFORD, _mat_vec(_RGB2XYZ, (1.0, 1.0, 1.0)))
@@ -108,7 +112,14 @@ def adaptation_matrix(white: tuple[float, float, float]) -> list[float]:
     for i in range(3):
         row_white = sum(m[i])
         k = white[i] / row_white if abs(row_white) > 1e-6 else 0.0
-        flat.extend(round(x * k, 4) for x in m[i])
+        row = [x * k for x in m[i]]
+        gain = white[i]
+        peak = sum(x for x in row if x > 0)  # the most this channel can output
+        limit = min(1.02, 2 * gain)  # full-gain rows peak just above 1
+        mix = 1.0 if peak <= limit else (limit - gain) / (peak - gain)
+        for j in range(3):
+            diagonal = gain if i == j else 0.0
+            flat.append(round(mix * row[j] + (1 - mix) * diagonal, 4))
     return flat
 
 
