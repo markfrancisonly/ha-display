@@ -1,9 +1,10 @@
 """Display — white-point, tint and brightness correction for the frontend.
 
-Serves the frontend module (filter + card) as an extra module URL so every
-browser loads it automatically. Each config entry is a named PROFILE — one
-light entity (color temp = white point, hs = tint, brightness, off =
-native); devices bind to a profile on the display-card (stored in that
+Registers the frontend module (filter + card) as a dashboard resource and a
+small first-paint shim (boot.js) as an extra module URL, so every browser
+loads both automatically. Each config entry is a named PROFILE — one light
+entity (color temp = white point, hs = tint, brightness, off = black
+screen); devices bind to a profile on the display-card (stored in that
 browser's localStorage), and no binding means native output.
 """
 from __future__ import annotations
