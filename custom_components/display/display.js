@@ -187,7 +187,9 @@ function applyMatrix(m) {
   if (IS_IOS) return;
   lastMatrix = m;
   if (isIdentity(m)) {
-    document.body.style.removeProperty("filter");
+    // only our own: a theme or another module may filter the page too
+    if (document.body.style.filter.includes(FILTER_ID))
+      document.body.style.removeProperty("filter");
   } else {
     matrixEl().setAttribute("values", matrixValues(m));
     document.body.style.filter = `url(#${FILTER_ID})`;
@@ -202,12 +204,34 @@ const MATRIX_CACHE_KEY = "display_matrix";
 // hands the first-paint duty back from boot.js
 window.__displayLive = true;
 
-// the last correction is cached per browser so it applies at FIRST PAINT,
-// before the backend connection is even up; the live state re-applies over it
 try {
-  const cached = JSON.parse(localStorage.getItem(MATRIX_CACHE_KEY) || "null");
-  if (Array.isArray(cached) && cached.length === 9) applyMatrix(cached);
+  // migrate the white_balance-era key name (entity migration happens live)
+  const legacy = localStorage.getItem(LEGACY_PROFILE_KEY);
+  if (legacy && !localStorage.getItem(PROFILE_KEY))
+    localStorage.setItem(PROFILE_KEY, legacy);
+  localStorage.removeItem(LEGACY_PROFILE_KEY);
 } catch (e) {}
+
+// the last correction is cached per browser so it applies at FIRST PAINT,
+// before the backend connection is even up; the live state re-applies over
+// it. An unbound browser clears what an earlier binding left in the cache.
+if (storedProfile()) {
+  let cached = null;
+  try {
+    cached = JSON.parse(localStorage.getItem(MATRIX_CACHE_KEY));
+  } catch (e) {}
+  if (Array.isArray(cached) && cached.length === 9 && cached.every(Number.isFinite)) {
+    applyMatrix(cached);
+  } else {
+    // a stale copy of boot.js would replay a damaged cache as black
+    try {
+      localStorage.removeItem(MATRIX_CACHE_KEY);
+    } catch (e) {}
+    applyMatrix(IDENTITY9);
+  }
+} else {
+  recompute();
+}
 
 // the frontend boot (and themes) can clear body inline styles — re-assert
 new MutationObserver(() => {
@@ -273,13 +297,6 @@ window.addEventListener(CHANGE_EVENT, recompute);
 window.addEventListener("storage", (ev) => {
   if (ev.key === PROFILE_KEY) recompute();
 });
-try {
-  // migrate the white_balance-era key name (entity migration happens live)
-  const legacy = localStorage.getItem(LEGACY_PROFILE_KEY);
-  if (legacy && !localStorage.getItem(PROFILE_KEY))
-    localStorage.setItem(PROFILE_KEY, legacy);
-  localStorage.removeItem(LEGACY_PROFILE_KEY);
-} catch (e) {}
 
 // Follow the frontend's own copy of the states (the one cards get): no
 // subscription of our own, and it re-syncs itself after a reconnect. The

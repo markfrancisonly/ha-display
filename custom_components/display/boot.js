@@ -13,8 +13,11 @@
       (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     )
       return;
+    // only dashboards load the main module, so nothing else would clear a
+    // correction applied to an unbound browser
+    if (!localStorage.getItem("display_profile")) return;
     const m = JSON.parse(localStorage.getItem("display_matrix") || "null");
-    if (!Array.isArray(m) || m.length !== 9) return;
+    if (!Array.isArray(m) || m.length !== 9 || !m.every(Number.isFinite)) return;
     const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     if (m.every((v, i) => Math.abs(v - I[i]) < 0.002)) return;
     const NS = "http://www.w3.org/2000/svg";
