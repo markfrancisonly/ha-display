@@ -10,23 +10,28 @@ from homeassistant.components.light import (
     LightEntity,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity, RestoredExtraData
 
 from .const import (
     ATTR_RGB_GAIN,
     ATTR_RGB_MATRIX,
+    CONF_CORRECTION,
     CONF_NAME,
     DEFAULT_KELVIN,
     DOMAIN,
     MAX_KELVIN,
     MIN_KELVIN,
+    white_signal,
 )
-from .helpers import adaptation_matrix, color_matrix, rgb_gains
+from .helpers import color_matrix, rgb_gains, white_matrix
 
 
 async def async_setup_entry(hass, entry: ConfigEntry, async_add_entities):
-    async_add_entities([DisplayLight(entry)])
+    light = entry.runtime_data["light"] = DisplayLight(entry)
+    async_add_entities([light])
 
 
 class DisplayLight(RestoreEntity, LightEntity):
@@ -34,9 +39,11 @@ class DisplayLight(RestoreEntity, LightEntity):
 
     Color temp = the white point (6500 K leaves colors alone, higher pulls
     displays bluer, lower warmer — the full 2000-12000 K wheel). An hs color
-    tints instead (e.g. red night mode). Brightness dims in the same matrix,
-    all the way down. The entry's color settings (number.py) are part of the
-    same matrix. OFF = black screen. Native output = on at 6500 K full
+    sets the white directly (e.g. red night mode), and so do the white balance
+    numbers; whichever came last is the one white. Brightness dims in the same
+    matrix, all the way down. The entry's color settings (number.py) are part
+    of the same matrix, and the color correction switch leaves only the
+    brightness. OFF = black screen. Native output = on at 6500 K full
     brightness (unbound devices are never affected either way).
 
     The ``rgb_gain`` attribute is the ground truth devices bound to this
@@ -87,42 +94,57 @@ class DisplayLight(RestoreEntity, LightEntity):
             manufacturer="Display",
         )
 
-    def _gains(self) -> list[float]:
-        if not self._on:
-            return [0.0, 0.0, 0.0]
-        factor = self._brightness / 255.0
+    @property
+    def white(self) -> tuple[float, float, float]:
+        """The active white at full brightness; its strongest channel is 1."""
         if self._mode is ColorMode.HS:
-            # V=1 keeps the largest channel at 1.0 — attenuation only
-            base = colorsys.hsv_to_rgb(self._hs[0] / 360.0, self._hs[1] / 100.0, 1.0)
-        else:
-            base = rgb_gains(self._kelvin)
-        return [round(c * factor, 4) for c in base]
+            return colorsys.hsv_to_rgb(self._hs[0] / 360.0, self._hs[1] / 100.0, 1.0)
+        return rgb_gains(self._kelvin)
+
+    @property
+    def _shown_white(self) -> tuple[float, float, float]:
+        return self.white if self._correcting else (1.0, 1.0, 1.0)
+
+    @callback
+    def async_set_white(self, channel: int, value: float) -> None:
+        """Change one channel of the white; the result is a picker color."""
+        white = list(self.white)
+        white[channel] = value
+        hue, saturation, _ = colorsys.rgb_to_hsv(*(v / max(white) for v in white))
+        self._hs = (hue * 360, saturation * 100)
+        self._mode = ColorMode.HS
+        self._async_changed()
+
+    @callback
+    def _async_changed(self) -> None:
+        self.async_write_ha_state()
+        async_dispatcher_send(self.hass, white_signal(self._entry))
+
+    @property
+    def _correcting(self) -> bool:
+        return self._entry.options.get(CONF_CORRECTION, True)
+
+    @property
+    def _dim(self) -> float:
+        return self._brightness / 255.0 if self._on else 0.0
 
     def _matrix(self) -> list[float]:
-        # EXPERIMENT 2026-08-06: kelvin back on plain diagonal gains (the
-        # Bradford kelvin ramp read green to the eye); hs tints keep the full
-        # Bradford adaptation. May flip again — both paths are one line here.
-        if not self._on:
-            return [0.0] * 9
-        factor = self._brightness / 255.0
-        if self._mode is ColorMode.HS:
-            m = adaptation_matrix(
-                colorsys.hsv_to_rgb(self._hs[0] / 360.0, self._hs[1] / 100.0, 1.0)
-            )
-        else:
-            g = rgb_gains(self._kelvin)
-            m = [g[0], 0.0, 0.0, 0.0, g[1], 0.0, 0.0, 0.0, g[2]]
-        colors = color_matrix(self._entry.options)
+        white = white_matrix(self._shown_white)
+        colors = color_matrix(self._entry.options if self._correcting else {})
         return [
-            round(factor * sum(m[i + k] * colors[k][j] for k in range(3)), 4)
-            for i in (0, 3, 6)
+            round(self._dim * sum(row[k] * colors[k][j] for k in range(3)), 4)
+            for row in white
             for j in range(3)
         ]
 
     @property
     def extra_state_attributes(self) -> dict:
         # rgb_gain stays for bound clients running older display.js
-        return {ATTR_RGB_GAIN: self._gains(), ATTR_RGB_MATRIX: self._matrix()}
+        return {
+            ATTR_RGB_GAIN: [round(self._dim * gain, 4) for gain in self._shown_white],
+            ATTR_RGB_MATRIX: self._matrix(),
+            CONF_CORRECTION: self._correcting,
+        }
 
     @property
     def extra_restore_state_data(self) -> RestoredExtraData:
@@ -149,11 +171,11 @@ class DisplayLight(RestoreEntity, LightEntity):
         elif ATTR_HS_COLOR in kwargs:
             self._hs = tuple(kwargs[ATTR_HS_COLOR])
             self._mode = ColorMode.HS
-        self.async_write_ha_state()
+        self._async_changed()
 
     async def async_turn_off(self, **kwargs) -> None:
         self._on = False
-        self.async_write_ha_state()
+        self._async_changed()
 
     async def _async_updated(self, hass, entry) -> None:
         self.async_write_ha_state()
@@ -181,4 +203,4 @@ class DisplayLight(RestoreEntity, LightEntity):
                 self._hs = tuple(a["hs_color"])
             if a.get("color_mode") == "hs":
                 self._mode = ColorMode.HS
-        self.async_write_ha_state()
+        self._async_changed()

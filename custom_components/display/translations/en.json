@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Display profile",
-        "description": "A profile is a light that sets the white point and the brightness, with saturation and hue sliders for red, green and blue. Any number of devices can bind to it on the display-card.",
+        "description": "A profile is a light that sets the white and the brightness of a screen, with sliders for its colors. Any number of devices can follow it: pick the profile on the display-card of each one.",
         "data": {
           "name": "Profile name"
         }
@@ -28,6 +28,15 @@
   },
   "entity": {
     "number": {
+      "white_red": {
+        "name": "White balance red"
+      },
+      "white_green": {
+        "name": "White balance green"
+      },
+      "white_blue": {
+        "name": "White balance blue"
+      },
       "red_saturation": {
         "name": "Red saturation"
       },
@@ -45,6 +54,11 @@
       },
       "blue_hue": {
         "name": "Blue hue"
+      }
+    },
+    "switch": {
+      "color_correction": {
+        "name": "Color correction"
       }
     }
   }
