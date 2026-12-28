@@ -14,10 +14,13 @@ Every device opts in per browser, and everything is tuned through a normal
   (`light.<name>_display`).
   - **Color temp** = the white point, full 2000–12000 K wheel: 6500 =
     untouched, higher = bluer, lower = warmer.
-  - **An hs color** tints instead (e.g. a red night mode).
+  - **A color** from the light's color picker sets the white directly (e.g. a
+    red night mode).
   - **Brightness** dims in the same matrix, all the way down.
-  - **Red, green and blue saturation and hue** (−50 to 50%, on the profile's
-    device page) adjust one color at a time; see [Colors](#colors).
+  - **White balance red, green and blue** show that same white and change it
+    one channel at a time; see [Colors](#colors).
+  - **Color correction** is a switch: off shows the screen's own colors and
+    keeps every setting for when it is turned on again. Brightness still works.
   - **Off** = black screen — the profile behaves like a real light.
     Native output = on at 6500 K, full brightness.
 - On the bundled `display-card` each login session **opts in to a profile**
@@ -28,19 +31,21 @@ Every device opts in per browser, and everything is tuned through a normal
   the profile deleted) keeps its last correction; pick Unbound on the card
   for native output.
 - iPhone and iPad are not supported: they always show native output.
+- The card also shows the picked profile's switch and sliders, which are on its
+  device page too. They change every device on that profile.
 - Tuning happens through the normal light UI — more-info dialog, tile
   cards, scenes, automations, voice — and adjusts every device bound to
   that profile, from anywhere.
 - Shared correction = several devices bound to one profile; per-device
   correction = a dedicated profile for that display.
 
-Gains are computed server-side (blackbody curve for color temp, HSV for
-tints, times brightness) and published as the light's `rgb_gain` attribute
-— the single ground truth devices apply. The frontend module (a dashboard
-resource the integration adds itself) applies them through an SVG
+The correction is computed server-side as one matrix (brightness × white ×
+saturation and hue) and published as the light's `rgb_matrix` attribute — the
+single ground truth devices apply. The frontend module (a dashboard
+resource the integration adds itself) applies it through an SVG
 `feColorMatrix` filter on `<body>`. That recolors every rendered
 pixel — UI, images, camera streams — it is **not** a translucent overlay.
-Because gains only attenuate (nothing can exceed 100% without clipping
+Because the white only attenuates (nothing can exceed 100% without clipping
 white), going bluer dims red/green slightly and going warmer dims blue —
 the same trade every software white-balance shift makes.
 
@@ -57,13 +62,13 @@ Or manually add the custom repository:
 
 1. Open **HACS** in your Home Assistant dashboard
 2. Click the **⋮** menu (top right) → **Custom repositories**
-3. Add this URL and set the category to **Integration**, then click **Add**:
+3. Add this URL, set **Type** to **Integration**, then click **Add**:
    ```
    https://github.com/markfrancisonly/ha-display
    ```
 4. The repository now appears in the custom repositories list. Close the dialog.
 5. Back in HACS, search for **Display** and open the result
-6. Click **Download** (or **Install**) and confirm
+6. Click **Download** and confirm
 7. **Restart Home Assistant**
 
 </details>
@@ -94,8 +99,8 @@ JavaScript module.
 
 3. On each device that should be corrected, pick the profile in the card's
    dropdown. Done — the device now follows that light.
-4. Tune the light from anywhere. A tile card works well next to the
-   binding card:
+4. Move the sliders on the card, or tune the light from anywhere, for example
+   with a tile:
 
    ```yaml
    type: tile
@@ -120,10 +125,18 @@ data:
 
 ### Colors
 
-Set the white point first: open a white page and change the color temp until
-white looks white. That can leave other colors wrong, because a bluer white
-takes red and green out of the whole picture. Each profile therefore has two
-sliders per color, all 0 to start with:
+Set the **white balance** first. Open a page with white and neutral grays next
+to a good screen, and set the color temp until they look close. Then trim with
+the Red, Green and Blue sliders: if grays look green, lower Green; if they look
+warm, lower Red. The strongest of the three is always 100%, because white
+cannot get brighter than the screen allows, so lowering the strongest one
+raises the other two instead.
+
+The color temp, the color picker and these three sliders all set the same
+white. Whichever you used last counts, and the sliders always show it.
+
+If white and grays are right but a color is still off, open **Advanced** on the
+card. Each color has two sliders, all 0 to start with:
 
 - **Saturation**: higher makes the color stronger, lower makes it duller.
 - **Hue** moves the color toward its neighbor:
@@ -134,11 +147,12 @@ sliders per color, all 0 to start with:
   | Green | yellow | cyan |
   | Blue | cyan | violet |
 
-White and grays never change. Every other color is a mix of red, green and
-blue, so it moves with them. Changes show at once on every device bound to the
-profile, so compare with a good screen while you move a slider. For example,
-reds that look dull and orange on a tablet need a higher red saturation and a
-red hue below 0.
+White and grays never change with these. Every other color is a mix of red,
+green and blue, so it moves with them. For example, reds that look dull and
+orange need a higher red saturation and a red hue below 0.
+
+Changes show at once on every device that follows the profile. Turn the color
+correction off and on to compare with the screen's own colors.
 
 A different kind of screen gets its own profile.
 

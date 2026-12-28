@@ -3,7 +3,8 @@
 
    Config entries are named PROFILES, each ONE light entity: color temp =
    white point (6500 K neutral, higher = bluer, lower = warmer), an hs color
-   tints instead, brightness dims all the way down, OFF = black screen.
+   sets the white directly, brightness dims all the way down, OFF = black
+   screen. A switch turns the color correction off and keeps its settings.
    Native = on at 6500 K full brightness. Tune profiles with the normal
    light UI anywhere in HA.
 
@@ -327,7 +328,9 @@ window.addEventListener("storage", (ev) => {
   poll();
 })();
 
-/* ---- the card: bind this device to a profile (tune via the light) ---- */
+/* ---- the card: bind this device to a profile and adjust that profile ---- */
+
+const COLORS = ["red", "green", "blue"];
 
 class DisplayCard extends HTMLElement {
   setConfig(config) {
@@ -340,6 +343,7 @@ class DisplayCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    for (const el of this._tiles || []) el.hass = hass;
     if (this._card) this._sync();
   }
 
@@ -366,16 +370,84 @@ class DisplayCard extends HTMLElement {
           on: states[id].state === "on",
           kelvin: a.color_temp_kelvin ? Math.round(a.color_temp_kelvin) : null,
           brightness: a.brightness ? Math.round((a.brightness / 255) * 100) : null,
-          hs: a.color_mode === "hs" && a.hs_color?.[1] > 0, // white is not a tint
+          corrected: a.color_correction !== false,
+          hs: a.color_mode === "hs" && a.hs_color?.[1] > 0, // 6500 K, not a custom white
         });
       }
     }
     return out.sort((x, y) => x.name.localeCompare(y.name));
   }
 
+  // Home Assistant's own tiles for everything the picked profile can adjust
+  async _showControls(id) {
+    if (id === this._controlled) return;
+    this._controlled = id;
+    if (this._controls) this._controls.remove();
+    this._controls = this._tiles = null;
+    if (!id) return;
+    const { createCardElement } = await window.loadCardHelpers();
+    if (id !== this._controlled) return; // another profile was picked meanwhile
+    const registry = this._hass.entities;
+    const device = registry[id] && registry[id].device_id;
+    const settings = Object.values(registry).filter(
+      (e) => device && e.device_id === device
+    );
+    const slider = (key, name, icon) => {
+      const e = settings.find((n) => n.translation_key === key);
+      return (
+        e && {
+          type: "tile",
+          entity: e.entity_id,
+          name: name || e.name,
+          icon,
+          color: COLORS.find((c) => key.includes(c)),
+          features: [{ type: "numeric-input", style: "slider" }],
+          features_position: "inline",
+        }
+      );
+    };
+    const stack = (...cards) => {
+      const el = createCardElement({ type: "vertical-stack", cards: cards.filter(Boolean) });
+      el.style.cssText = "display:block;margin-top:8px";
+      return el;
+    };
+    const correction = settings.find((e) => e.translation_key === "color_correction");
+    const main = stack(
+      {
+        type: "tile",
+        entity: id,
+        features: [{ type: "light-brightness" }, { type: "light-color-temp" }],
+      },
+      correction && {
+        type: "tile",
+        entity: correction.entity_id,
+        name: correction.name,
+        features: [{ type: "toggle" }],
+        features_position: "inline",
+      },
+      { type: "heading", heading: "White balance", heading_style: "subtitle" },
+      ...COLORS.map((c) => slider(`white_${c}`, c[0].toUpperCase() + c.slice(1), "mdi:white-balance-sunny"))
+    );
+    const trims = stack(
+      ...COLORS.flatMap((c) => [
+        slider(`${c}_saturation`, null, "mdi:contrast-circle"),
+        slider(`${c}_hue`, null, "mdi:palette"),
+      ])
+    );
+    const advanced = document.createElement("details");
+    advanced.innerHTML = `<summary style="padding:16px 4px;cursor:pointer">Advanced</summary>`;
+    advanced.append(trims);
+    this._controls = document.createElement("div");
+    this._controls.append(main, advanced);
+    this._tiles = [main, trims];
+    for (const el of this._tiles) el.hass = this._hass;
+    this.appendChild(this._controls);
+  }
+
   _describe(p) {
     if (!p.on) return "off — black";
-    if (p.hs) return `tinted, ${p.brightness ?? 100}%`;
+    if (!p.corrected) return `color correction off, ${p.brightness ?? 100}%`;
+    if (p.hs) return `custom white, ${p.brightness ?? 100}%`;
     const k = p.kelvin ?? NEUTRAL;
     const dir = Math.abs(k - NEUTRAL) < 25 ? "native" : k > NEUTRAL ? "bluer" : "warmer";
     return `${k} K (${dir}), ${p.brightness ?? 100}%`;
@@ -442,10 +514,11 @@ class DisplayCard extends HTMLElement {
     }
 
     const bound = profiles.find((p) => p.id === current);
+    this._showControls(bound && !IS_IOS ? bound.id : null);
     this._status.textContent = IS_IOS
       ? "iPhone and iPad are not supported — this device shows native output."
       : bound
-        ? `Following “${bound.name}” — adjust it like a light, from anywhere.`
+        ? `Following “${bound.name}”. The sliders change every device on this profile.`
         : current
           ? "This profile isn't loaded — the last correction stays. Pick Unbound for native output."
           : "This device shows native output.";
@@ -459,6 +532,6 @@ if (!customElements.get("display-card")) {
   window.customCards.push({
     type: "display-card",
     name: "Display",
-    description: "Bind this display to a Display profile (a light entity).",
+    description: "Pick the Display profile this device follows, and adjust it.",
   });
 }
