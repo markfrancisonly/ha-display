@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+
+from .const import COLORS
 
 REFERENCE_KELVIN = 6500.0
 
@@ -121,6 +124,27 @@ def adaptation_matrix(white: tuple[float, float, float]) -> list[float]:
             diagonal = gain if i == j else 0.0
             flat.append(round(mix * row[j] + (1 - mix) * diagonal, 4))
     return flat
+
+
+def color_matrix(options: Mapping) -> list[list[float]]:
+    """The saturation and hue of red, green and blue as one 3x3 matrix.
+
+    Saturation strengthens a color by taking the other two out of its channel.
+    Hue takes one neighbor out of a color: red leans orange above 0 (less
+    blue) and pink below (less green). Every row adds up to 1, so white and
+    grays never change.
+    """
+    m = [[0.0] * 3 for _ in range(3)]
+    for i, color in enumerate(COLORS):
+        saturation = options.get(f"{color}_saturation", 0) / 100
+        hue = options.get(f"{color}_hue", 0) / 100
+        after, before = (i + 1) % 3, (i + 2) % 3
+        m[i][after] -= saturation / 2
+        m[i][before] -= saturation / 2
+        m[before if hue > 0 else after][i] -= abs(hue)
+    for i, row in enumerate(m):
+        row[i] = 1 - sum(row)
+    return m
 
 
 def rgb_matrix(kelvin: float) -> list[float]:

@@ -4,7 +4,8 @@ Registers the frontend module (filter + card) as a dashboard resource and a
 small first-paint shim (boot.js) as an extra module URL, so every browser
 loads both automatically. Each config entry is a named PROFILE — one light
 entity (color temp = white point, hs = tint, brightness, off = black
-screen); devices bind to a profile on the display-card (stored in that
+screen), with a saturation and a hue number for red, green and blue;
+devices bind to a profile on the display-card (stored in that
 browser's localStorage), and no binding means native output.
 """
 from __future__ import annotations
@@ -19,13 +20,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_when_setup
 
-from .const import DOMAIN, FRONTEND_SCRIPT_URL
+from .const import CONF_NAME, DOMAIN, FRONTEND_SCRIPT_URL
 
 import logging
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.LIGHT]
+PLATFORMS = [Platform.LIGHT, Platform.NUMBER]
 DATA_FRONTEND_REGISTERED = "frontend_registered"
 
 
@@ -109,6 +110,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_when_setup(hass, "lovelace", register_script)
         data[DATA_FRONTEND_REGISTERED] = True
 
+    entry.runtime_data = _names(entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
@@ -118,5 +120,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+def _names(entry: ConfigEntry) -> tuple:
+    return entry.title, entry.options.get(CONF_NAME)
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+    # The entities follow the color settings by themselves
+    if _names(entry) != entry.runtime_data:
+        await hass.config_entries.async_reload(entry.entry_id)

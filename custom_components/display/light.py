@@ -22,7 +22,7 @@ from .const import (
     MAX_KELVIN,
     MIN_KELVIN,
 )
-from .helpers import adaptation_matrix, rgb_gains
+from .helpers import adaptation_matrix, color_matrix, rgb_gains
 
 
 async def async_setup_entry(hass, entry: ConfigEntry, async_add_entities):
@@ -35,7 +35,8 @@ class DisplayLight(RestoreEntity, LightEntity):
     Color temp = the white point (6500 K leaves colors alone, higher pulls
     displays bluer, lower warmer — the full 2000-12000 K wheel). An hs color
     tints instead (e.g. red night mode). Brightness dims in the same matrix,
-    all the way down. OFF = black screen. Native output = on at 6500 K full
+    all the way down. The entry's color settings (number.py) are part of the
+    same matrix. OFF = black screen. Native output = on at 6500 K full
     brightness (unbound devices are never affected either way).
 
     The ``rgb_gain`` attribute is the ground truth devices bound to this
@@ -111,7 +112,12 @@ class DisplayLight(RestoreEntity, LightEntity):
         else:
             g = rgb_gains(self._kelvin)
             m = [g[0], 0.0, 0.0, 0.0, g[1], 0.0, 0.0, 0.0, g[2]]
-        return [round(v * factor, 4) for v in m]
+        colors = color_matrix(self._entry.options)
+        return [
+            round(factor * sum(m[i + k] * colors[k][j] for k in range(3)), 4)
+            for i in (0, 3, 6)
+            for j in range(3)
+        ]
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -149,8 +155,12 @@ class DisplayLight(RestoreEntity, LightEntity):
         self._on = False
         self.async_write_ha_state()
 
+    async def _async_updated(self, hass, entry) -> None:
+        self.async_write_ha_state()
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        self.async_on_remove(self._entry.add_update_listener(self._async_updated))
         last = await self.async_get_last_state()
         if last is not None:
             self._on = last.state == "on"

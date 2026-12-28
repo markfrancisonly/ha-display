@@ -16,6 +16,8 @@ Every device opts in per browser, and everything is tuned through a normal
     untouched, higher = bluer, lower = warmer.
   - **An hs color** tints instead (e.g. a red night mode).
   - **Brightness** dims in the same matrix, all the way down.
+  - **Red, green and blue saturation and hue** (−50 to 50%, on the profile's
+    device page) adjust one color at a time; see [Colors](#colors).
   - **Off** = black screen — the profile behaves like a real light.
     Native output = on at 6500 K, full brightness.
 - On the bundled `display-card` each login session **opts in to a profile**
@@ -115,6 +117,30 @@ data:
     localStorage.setItem('display_profile', 'light.living_room_display');
     window.dispatchEvent(new Event('display-changed'));
 ```
+
+### Colors
+
+Set the white point first: open a white page and change the color temp until
+white looks white. That can leave other colors wrong, because a bluer white
+takes red and green out of the whole picture. Each profile therefore has two
+sliders per color, all 0 to start with:
+
+- **Saturation**: higher makes the color stronger, lower makes it duller.
+- **Hue** moves the color toward its neighbor:
+
+  | | Below 0 | Above 0 |
+  | --- | --- | --- |
+  | Red | pink | orange |
+  | Green | yellow | cyan |
+  | Blue | cyan | violet |
+
+White and grays never change. Every other color is a mix of red, green and
+blue, so it moves with them. Changes show at once on every device bound to the
+profile, so compare with a good screen while you move a slider. For example,
+reds that look dull and orange on a tablet need a higher red saturation and a
+red hue below 0.
+
+A different kind of screen gets its own profile.
 
 ## Notes
 

@@ -53,7 +53,7 @@ class OptionsFlow(config_entries.OptionsFlow):
             if name := user_input[CONF_NAME].strip():
                 # The flow result only sets the options; the device is named
                 # after the entry title. One update for both = one reload.
-                options = {CONF_NAME: name}
+                options = {**self.entry.options, CONF_NAME: name}
                 self.hass.config_entries.async_update_entry(
                     self.entry, title=name, options=options
                 )
