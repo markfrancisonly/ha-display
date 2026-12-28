@@ -49,37 +49,40 @@ Because the white only attenuates (nothing can exceed 100% without clipping
 white), going bluer dims red/green slightly and going warmer dims blue —
 the same trade every software white-balance shift makes.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
-### HACS (Recommended)
+### Home Assistant Marketplace
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=markfrancisonly&repository=ha-display&category=integration)
+[![Open Display in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=markfrancisonly&repository=ha-display&category=integration)
 
-Or manually add the custom repository:
+1. Open the button above as a Home Assistant administrator. The Marketplace
+   button requires Home Assistant 2026.11 or later.
+2. Connect GitHub if prompted, then add **markfrancisonly/ha-display** as a
+   custom **Integration** repository and select **Install**.
+3. Restart Home Assistant if prompted, then [set up Display](#set-up-display).
+
+You can also use **Settings → Marketplace → Add from link** and paste
+`https://github.com/markfrancisonly/ha-display`.
 
 <details>
-<summary>Step-by-step HACS installation</summary>
+<summary>HACS or manual installation</summary>
 
-1. Open **HACS** in your Home Assistant dashboard
-2. Click the **⋮** menu (top right) → **Custom repositories**
-3. Add this URL, set **Type** to **Integration**, then click **Add**:
-   ```
-   https://github.com/markfrancisonly/ha-display
-   ```
-4. The repository now appears in the custom repositories list. Close the dialog.
-5. Back in HACS, search for **Display** and open the result
-6. Click **Download** and confirm
-7. **Restart Home Assistant**
+- **HACS** (Home Assistant before 2026.11) — Open **Custom repositories**, add
+  `https://github.com/markfrancisonly/ha-display` as an **Integration**,
+  then download **Display**.
+- **Manual** — Download `display.zip` from the
+  [latest release](https://github.com/markfrancisonly/ha-display/releases/latest) and
+  extract it into `config/custom_components/display/`.
+
+Restart Home Assistant, then continue with setup.
 
 </details>
 
-### Manual Installation
+<!-- ha-marketplace:exclude-end -->
 
-1. Download `display.zip` from the [latest release](https://github.com/markfrancisonly/ha-display/releases)
-2. Extract it into `custom_components/display/` inside your HA config directory
-3. Restart Home Assistant
-
-### Setup
+## Set up Display
 
 Add the integration (Settings → Devices & Services → Add Integration →
 Display) once per profile you want — a profile is just a name.
